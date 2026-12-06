@@ -699,3 +699,68 @@ procdump(void)
     printk("\n");
   }
 }
+
+// дампим регистры в консось
+int
+dump(void)
+{
+  struct trapframe *tf = myproc()->trapframe;
+  uint64 values[] = {
+    tf->s2, tf->s3, tf->s4, tf->s5, tf->s6,
+    tf->s7, tf->s8, tf->s9, tf->s10, tf->s11,
+  };
+
+  for (int i = 0; i < 10; i++)
+    printk("s%d = %d\n", i + 2, (int)values[i]);
+  return 0;
+}
+
+
+// дампер регистров как сисколл (привет cheatengine)
+int
+dump2(int pid, int reg, uint64 dst)
+{
+  struct proc *caller = myproc();
+  uint64 value;
+
+  if (reg < 2 || reg > 11) // валидные регистры
+    return -3;
+
+  // поиск целевого процесса
+  acquire(&wait_lock); // лок на таблицу процессов
+  for (struct proc *p = proc; p < &proc[NPROC]; p++) {
+    acquire(&p->lock); // лок на родителя чтобы не переприсвоили
+    if (p->state == UNUSED || p->pid != pid) {
+      release(&p->lock);
+      continue;
+    }
+
+    // обход родителей для проверки права дебагать
+    struct proc *ancestor = p;
+    while (ancestor && ancestor != caller)
+      ancestor = ancestor->parent;
+
+    if (ancestor == 0) { // увы ребенок не ваш, платите алименты
+      release(&p->lock);
+      release(&wait_lock);
+      return -1;
+    }
+
+    struct trapframe *tf = p->trapframe;
+    uint64 *registers[] = {
+      &tf->s2, &tf->s3, &tf->s4, &tf->s5, &tf->s6,
+      &tf->s7, &tf->s8, &tf->s9, &tf->s10, &tf->s11,
+    };
+    value = *registers[reg - 2];
+
+    release(&p->lock);
+    release(&wait_lock);
+
+    if (copyout(caller->pagetable, caller->sz, dst, // безопасно пишем в юзерспейс в страницу процесса 
+                (char *)&value, sizeof(value)) < 0)
+      return -4;
+    return 0;
+  }
+  release(&wait_lock);
+  return -2;
+}

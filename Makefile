@@ -163,6 +163,7 @@ UPROGS=\
 	$U/_dorphan\
 	$U/_sync\
 	$U/_dumptests\
+	$U/_pingpong\
 	$U/_dump2tests\
 	$U/_alloctest\
 	$U/_cowtest\
