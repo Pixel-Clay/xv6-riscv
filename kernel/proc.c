@@ -706,7 +706,7 @@ dump(void)
 {
   struct trapframe *tf = myproc()->trapframe;
   uint64 values[] = {
-    tf->s2, tf->s3, tf->s4, tf->s5, tf->s6,
+    tf->s2, tf->s3, tf->s4, tf->s5,  tf->s6,
     tf->s7, tf->s8, tf->s9, tf->s10, tf->s11,
   };
 
@@ -714,7 +714,6 @@ dump(void)
     printk("s%d = %d\n", i + 2, (int)values[i]);
   return 0;
 }
-
 
 // дампер регистров как сисколл (привет cheatengine)
 int
@@ -748,7 +747,7 @@ dump2(int pid, int reg, uint64 dst)
 
     struct trapframe *tf = p->trapframe;
     uint64 *registers[] = {
-      &tf->s2, &tf->s3, &tf->s4, &tf->s5, &tf->s6,
+      &tf->s2, &tf->s3, &tf->s4, &tf->s5,  &tf->s6,
       &tf->s7, &tf->s8, &tf->s9, &tf->s10, &tf->s11,
     };
     value = *registers[reg - 2];
@@ -756,7 +755,8 @@ dump2(int pid, int reg, uint64 dst)
     release(&p->lock);
     release(&wait_lock);
 
-    if (copyout(caller->pagetable, caller->sz, dst, // безопасно пишем в юзерспейс в страницу процесса 
+    if (copyout(caller->pagetable, caller->sz,
+                dst, // безопасно пишем в юзерспейс в страницу процесса
                 (char *)&value, sizeof(value)) < 0)
       return -4;
     return 0;
